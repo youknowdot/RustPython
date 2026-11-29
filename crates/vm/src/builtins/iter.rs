@@ -187,9 +187,10 @@ pub(crate) fn locked_step<T>(
     internal: &PyMutex<PositionIterInternal<T>>,
     step: impl FnOnce(&mut PositionIterInternal<T>) -> (PyResult<PyIterReturn>, Option<T>),
 ) -> PyResult<PyIterReturn> {
-    let mut guard = internal.lock();
-    let (ret, _released) = step(&mut guard);
-    drop(guard);
+    let (ret, _released) = {
+        let mut guard = internal.lock();
+        step(&mut guard)
+    };
     ret
 }
 

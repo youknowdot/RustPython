@@ -4035,18 +4035,20 @@ impl VirtualMachine {
     /// Set the current exc_info slot value (PUSH_EXC_INFO / POP_EXCEPT).
     pub fn set_exception(&self, exc: Option<PyBaseExceptionRef>) {
         // don't be holding the RefCell guard while __del__ is called
-        let mut excs = self.exceptions.borrow_mut();
-        debug_assert!(
-            !excs.stack.is_empty(),
-            "set_exception called with empty exception stack"
-        );
-        if let Some(top) = excs.stack.last_mut() {
-            let _prev = core::mem::replace(top, exc);
-            drop(excs);
-        } else {
-            excs.stack.push(exc);
-            drop(excs);
-        }
+        let prev = {
+            let mut excs = self.exceptions.borrow_mut();
+            debug_assert!(
+                !excs.stack.is_empty(),
+                "set_exception called with empty exception stack"
+            );
+            if let Some(top) = excs.stack.last_mut() {
+                core::mem::replace(top, exc)
+            } else {
+                excs.stack.push(exc);
+                None
+            }
+        };
+        drop(prev);
         #[cfg(feature = "threading")]
         thread::update_thread_exception(self.topmost_exception());
     }
@@ -4058,13 +4060,11 @@ impl VirtualMachine {
     /// proves the slot still holds the same value and both the store and the
     /// thread-exception mirror update would be no-ops.
     pub(crate) fn restore_exception(&self, saved: Option<PyBaseExceptionRef>) {
-        let excs = self.exceptions.borrow();
-        let unchanged = match (excs.stack.last(), &saved) {
+        let unchanged = match (self.exceptions.borrow().stack.last(), &saved) {
             (Some(Some(current)), Some(saved)) => current.is(saved),
             (Some(None), None) => true,
             _ => false,
         };
-        drop(excs);
         if !unchanged {
             self.set_exception(saved);
         }

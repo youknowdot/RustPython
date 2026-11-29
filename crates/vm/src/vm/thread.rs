@@ -1387,10 +1387,11 @@ pub fn reinit_frame_slot_after_fork(vm: &VirtualMachine) {
     CURRENT_STOP_REQUESTED.with(|c| c.set(&new_slot.stop_requested));
 
     // Lock is safe: reinit_locks_after_fork() already reset it to unlocked.
-    let mut registry = vm.state.thread_frames.lock();
-    registry.clear();
-    registry.insert(current_ident, new_slot.clone());
-    drop(registry);
+    {
+        let mut registry = vm.state.thread_frames.lock();
+        registry.clear();
+        registry.insert(current_ident, new_slot.clone());
+    }
 
     CURRENT_THREAD_SLOT.with(|s| {
         *s.borrow_mut() = Some(new_slot.clone());

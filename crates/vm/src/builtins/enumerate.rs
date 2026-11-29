@@ -107,29 +107,30 @@ impl SelfIter for PyEnumerate {}
 impl IterNext for PyEnumerate {
     fn next(zelf: &Py<Self>, vm: &VirtualMachine) -> PyResult<PyIterReturn> {
         let next_obj = raise_if_stop!(zelf.iterable.next(vm)?);
-        let mut counter = zelf.counter.write();
-        let position = match &mut *counter {
-            Counter::Small(n) => {
-                let cur = *n;
-                match cur.checked_add(1) {
-                    Some(next_n) => {
-                        *n = next_n;
-                        vm.ctx.new_int(cur)
-                    }
-                    None => {
-                        let cur_int = vm.ctx.new_int(cur);
-                        *counter = Counter::Big(BigInt::from(cur) + 1);
-                        cur_int
+        let position = {
+            let mut counter = zelf.counter.write();
+            match &mut *counter {
+                Counter::Small(n) => {
+                    let cur = *n;
+                    match cur.checked_add(1) {
+                        Some(next_n) => {
+                            *n = next_n;
+                            vm.ctx.new_int(cur)
+                        }
+                        None => {
+                            let cur_int = vm.ctx.new_int(cur);
+                            *counter = Counter::Big(BigInt::from(cur) + 1);
+                            cur_int
+                        }
                     }
                 }
-            }
-            Counter::Big(b) => {
-                let position = b.clone();
-                *b += 1;
-                vm.ctx.new_bigint(&position)
+                Counter::Big(b) => {
+                    let position = b.clone();
+                    *b += 1;
+                    vm.ctx.new_bigint(&position)
+                }
             }
         };
-        drop(counter);
         Ok(PyIterReturn::Return(
             vm.new_tuple((position, next_obj)).into(),
         ))

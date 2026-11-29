@@ -56,25 +56,27 @@ impl<T> NativeSequenceIter<T> {
     // The closure may read native storage and update a cached offset, but must
     // not allocate Python objects, release Python owners, or invoke Python.
     pub(crate) fn next<R>(&self, read: impl FnOnce(&mut T, usize) -> Option<R>) -> Option<R> {
-        let mut state = self.state.lock();
-        if state.index < 0 {
-            return None;
-        }
-        let index = state.index as usize;
-        let sequence = state.sequence.as_mut()?;
-        let item = read(sequence, index);
-        let _released = if item.is_some() {
-            state.index += if matches!(self.kind, NativeIterKind::ListReverse) {
-                -1
+        let (item, _released) = {
+            let mut state = self.state.lock();
+            if state.index < 0 {
+                return None;
+            }
+            let index = state.index as usize;
+            let sequence = state.sequence.as_mut()?;
+            let item = read(sequence, index);
+            let released = if item.is_some() {
+                state.index += if matches!(self.kind, NativeIterKind::ListReverse) {
+                    -1
+                } else {
+                    1
+                };
+                None
             } else {
-                1
+                state.index = -1;
+                state.sequence.take()
             };
-            None
-        } else {
-            state.index = -1;
-            state.sequence.take()
+            (item, released)
         };
-        drop(state);
         item
     }
 

@@ -279,10 +279,11 @@ pub fn input_readline(prompt: &str) -> Result<ReadlineResult, ReentrantReadline>
 /// partial bytes across EINTR and checks signals after this lock is released.
 pub fn stdio_readline_bytes(prompt: &str, line: &mut Vec<u8>) -> io::Result<usize> {
     use std::io::Write;
-    let mut stderr = io::stderr().lock();
-    stderr.write_all(prompt.as_bytes())?;
-    stderr.flush()?;
-    drop(stderr);
+    {
+        let mut stderr = io::stderr().lock();
+        stderr.write_all(prompt.as_bytes())?;
+        stderr.flush()?;
+    }
     read_line_bytes(&mut io::stdin().lock(), line)
 }
 

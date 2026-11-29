@@ -611,25 +611,27 @@ impl<'a, 'b, 'c> Unparser<'a, 'b, 'c> {
         mut conversion: ast::ConversionFlag,
         spec: Option<&ast::InterpolatedStringFormatSpec>,
     ) -> fmt::Result {
-        let buffered =
-            fmt::from_fn(|f| Unparser::new(f, self.source).unparse_expr(val, precedence::TEST + 1))
-                .to_string();
-        if let Some(debug_text) = debug_text {
-            let (text, _) = interpolation_debug_text(self.source, debug_text, val.range());
-            self.unparse_fstring_str(&text)?;
-            if conversion == ast::ConversionFlag::None && spec.is_none() {
-                conversion = ast::ConversionFlag::Repr;
+        {
+            let buffered = fmt::from_fn(|f| {
+                Unparser::new(f, self.source).unparse_expr(val, precedence::TEST + 1)
+            })
+            .to_string();
+            if let Some(debug_text) = debug_text {
+                let (text, _) = interpolation_debug_text(self.source, debug_text, val.range());
+                self.unparse_fstring_str(&text)?;
+                if conversion == ast::ConversionFlag::None && spec.is_none() {
+                    conversion = ast::ConversionFlag::Repr;
+                }
             }
+            let brace = if buffered.starts_with('{') {
+                // put a space to avoid escaping the bracket
+                "{ "
+            } else {
+                "{"
+            };
+            self.p(brace)?;
+            self.p(&buffered)?;
         }
-        let brace = if buffered.starts_with('{') {
-            // put a space to avoid escaping the bracket
-            "{ "
-        } else {
-            "{"
-        };
-        self.p(brace)?;
-        self.p(&buffered)?;
-        drop(buffered);
 
         if conversion != ast::ConversionFlag::None {
             self.p("!")?;

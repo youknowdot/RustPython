@@ -263,15 +263,12 @@ impl Table {
     }
 
     pub fn close(&mut self, fd: i32) -> Result<(), u16> {
-        let Some(entry) = usize::try_from(fd)
+        usize::try_from(fd)
             .ok()
             .and_then(|fd| self.entries.get_mut(fd))
             .and_then(Option::take)
-        else {
-            return Err(BADF);
-        };
-        drop(entry);
-        Ok(())
+            .map(|_| ())
+            .ok_or(BADF)
     }
 
     #[allow(clippy::too_many_arguments)]

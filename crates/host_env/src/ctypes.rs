@@ -3018,13 +3018,14 @@ pub fn lookup_data_symbol_addr(
     handle: usize,
     symbol_name: &[u8],
 ) -> Result<usize, LookupSymbolError> {
-    let cache = libcache().read();
-    if let Some(lib) = cache.get_lib(handle) {
-        return lib.lookup_data_symbol_addr(symbol_name);
+    {
+        let cache = libcache().read();
+        if let Some(lib) = cache.get_lib(handle) {
+            return lib.lookup_data_symbol_addr(symbol_name);
+        }
     }
     #[cfg(windows)]
     {
-        drop(cache);
         lookup_raw_windows_symbol(handle, symbol_name)
     }
     #[cfg(not(windows))]
@@ -3036,13 +3037,14 @@ pub fn lookup_function_symbol_addr(
     handle: usize,
     symbol_name: &[u8],
 ) -> Result<usize, LookupSymbolError> {
-    let cache = libcache().read();
-    if let Some(lib) = cache.get_lib(handle) {
-        return lib.lookup_function_symbol_addr(symbol_name);
+    {
+        let cache = libcache().read();
+        if let Some(lib) = cache.get_lib(handle) {
+            return lib.lookup_function_symbol_addr(symbol_name);
+        }
     }
     #[cfg(windows)]
     {
-        drop(cache);
         lookup_raw_windows_symbol(handle, symbol_name)
     }
     #[cfg(not(windows))]

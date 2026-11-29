@@ -3856,25 +3856,19 @@ mod _io {
 
         #[pymethod]
         fn seekable(&self, vm: &VirtualMachine) -> PyResult {
-            let textio = self.lock(vm)?;
-            let buffer = text_buffer(&self.buffer, vm)?;
-            drop(textio);
+            let buffer = self.buffer(vm)?;
             vm.call_method(&buffer, "seekable", ())
         }
 
         #[pymethod]
         fn readable(&self, vm: &VirtualMachine) -> PyResult {
-            let textio = self.lock(vm)?;
-            let buffer = text_buffer(&self.buffer, vm)?;
-            drop(textio);
+            let buffer = self.buffer(vm)?;
             vm.call_method(&buffer, "readable", ())
         }
 
         #[pymethod]
         fn writable(&self, vm: &VirtualMachine) -> PyResult {
-            let textio = self.lock(vm)?;
-            let buffer = text_buffer(&self.buffer, vm)?;
-            drop(textio);
+            let buffer = self.buffer(vm)?;
             vm.call_method(&buffer, "writable", ())
         }
 
@@ -4660,11 +4654,7 @@ mod _io {
 
         #[pymethod]
         fn close(zelf: PyRef<TextIOWrapper>, vm: &VirtualMachine) -> PyResult<()> {
-            let _textio = zelf.lock(vm)?;
-            let Some(buffer) = zelf.buffer.load_owned() else {
-                return Err(vm.new_value_error("underlying buffer has been detached"));
-            };
-            drop(_textio);
+            let buffer = zelf.buffer(vm)?;
             if file_closed(&buffer, vm)? {
                 return Ok(());
             }
@@ -6002,20 +5992,22 @@ mod _io {
     impl PyRef<BytesIO> {
         #[pymethod]
         fn getbuffer(self, vm: &VirtualMachine) -> PyResult<PyMemoryView> {
-            let storage = self.buffer.read();
-            if self.closed.load() {
-                drop(storage);
-                return Err(vm.new_value_error("I/O operation on closed file."));
-            }
-            let len = storage.cursor.get_ref().len();
-            let buffer = PyBuffer::new(
-                self.clone().into(),
-                BufferDescriptor::simple(len, false),
-                &BYTES_IO_BUFFER_METHODS,
-            );
-            drop(storage);
-            let view = PyMemoryView::from_buffer(buffer, vm)?;
-            Ok(view)
+            let buffer = {
+                let storage = self.buffer.read();
+                if self.closed.load() {
+                    None
+                } else {
+                    let len = storage.cursor.get_ref().len();
+                    Some(PyBuffer::new(
+                        self.clone().into(),
+                        BufferDescriptor::simple(len, false),
+                        &BYTES_IO_BUFFER_METHODS,
+                    ))
+                }
+            };
+            let buffer =
+                buffer.ok_or_else(|| vm.new_value_error("I/O operation on closed file."))?;
+            PyMemoryView::from_buffer(buffer, vm)
         }
     }
 

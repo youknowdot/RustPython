@@ -1025,11 +1025,12 @@ pub mod array {
 
         #[pymethod]
         fn count(zelf: &Py<Self>, v: PyObjectRef, vm: &VirtualMachine) -> PyResult<usize> {
-            let array = zelf.read();
-            if let Some(item) = ArrayContentType::search_item(array.typecode(), &v, vm) {
-                return item.map_or(Ok(0), |item| array.count_item(&item, vm));
+            {
+                let array = zelf.read();
+                if let Some(item) = ArrayContentType::search_item(array.typecode(), &v, vm) {
+                    return item.map_or(Ok(0), |item| array.count_item(&item, vm));
+                }
             }
-            drop(array);
             let mut count = 0;
             for index in 0..usize::MAX {
                 let item = zelf.read().get(index, vm);
@@ -1048,11 +1049,12 @@ pub mod array {
             stop: usize,
             vm: &VirtualMachine,
         ) -> PyResult<Option<usize>> {
-            let array = self.read();
-            if let Some(item) = ArrayContentType::search_item(array.typecode(), value, vm) {
-                return item.map_or(Ok(None), |item| array.find_item(&item, start, stop, vm));
+            {
+                let array = self.read();
+                if let Some(item) = ArrayContentType::search_item(array.typecode(), value, vm) {
+                    return item.map_or(Ok(None), |item| array.find_item(&item, start, stop, vm));
+                }
             }
-            drop(array);
             for index in start..stop {
                 let item = self.read().get(index, vm);
                 let Some(item) = item else { break };

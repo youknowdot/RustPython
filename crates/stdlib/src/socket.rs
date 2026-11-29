@@ -1270,9 +1270,10 @@ mod _socket {
 
         #[cfg(all(feature = "ssl-openssl", unix, not(target_os = "aix")))]
         fn invalidate_failed_ssl_init(&self) {
-            let guard = self.sock.write();
-            let observers = self.invalidate_ssl_identity_locked();
-            drop(guard);
+            let observers = {
+                let _guard = self.sock.write();
+                self.invalidate_ssl_identity_locked()
+            };
             SocketIdentity::notify_closed(observers);
         }
 
@@ -1282,9 +1283,10 @@ mod _socket {
         /// the write side, and a lock held by a thread that did not survive
         /// `fork()` stays locked forever in the child.
         pub(crate) fn sock_snapshot(&self) -> io::Result<ManuallyDrop<Socket>> {
-            let guard = self.sock()?;
-            let fd = sock_fileno(&guard);
-            drop(guard);
+            let fd = {
+                let guard = self.sock()?;
+                sock_fileno(&guard)
+            };
             // SAFETY: PySocket remains the owner of `fd`. Drop is suppressed so
             // this wrapper does not close it. A concurrent close() may
             // invalidate `fd`; the syscall then fails with EBADF.

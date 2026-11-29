@@ -174,42 +174,44 @@ mod unicodedata {
 
     impl IterNext for GraphemeBreakIterator {
         fn next(zelf: &Py<Self>, vm: &VirtualMachine) -> PyResult<PyIterReturn> {
-            let mut position = zelf.position.lock();
-            if position.start >= position.end {
-                return Ok(PyIterReturn::StopIteration(None));
-            }
-            let start = position.start;
-            let start_byte = position.start_byte;
-            let scan_byte = position.pos_byte;
-            let mut points = zelf.string.as_wtf8()[scan_byte..position.end_byte]
-                .code_point_indices()
-                .peekable();
-            let (end, end_byte) = loop {
-                let Some((offset, point)) = points.next() else {
-                    position.start = position.pos;
-                    position.start_byte = position.end_byte;
-                    break (position.pos, position.end_byte);
-                };
-                let byte = scan_byte + offset;
-                let index = position.pos;
-                let boundary = position.state.advance(point);
-                position.pos += 1;
-                position.pos_byte = points
-                    .peek()
-                    .map_or(position.end_byte, |(offset, _)| scan_byte + offset);
-                if boundary {
-                    position.start = index;
-                    position.start_byte = byte;
-                    break (index, byte);
+            let (start, end, bytes) = {
+                let mut position = zelf.position.lock();
+                if position.start >= position.end {
+                    return Ok(PyIterReturn::StopIteration(None));
                 }
+                let start = position.start;
+                let start_byte = position.start_byte;
+                let scan_byte = position.pos_byte;
+                let mut points = zelf.string.as_wtf8()[scan_byte..position.end_byte]
+                    .code_point_indices()
+                    .peekable();
+                let (end, end_byte) = loop {
+                    let Some((offset, point)) = points.next() else {
+                        position.start = position.pos;
+                        position.start_byte = position.end_byte;
+                        break (position.pos, position.end_byte);
+                    };
+                    let byte = scan_byte + offset;
+                    let index = position.pos;
+                    let boundary = position.state.advance(point);
+                    position.pos += 1;
+                    position.pos_byte = points
+                        .peek()
+                        .map_or(position.end_byte, |(offset, _)| scan_byte + offset);
+                    if boundary {
+                        position.start = index;
+                        position.start_byte = byte;
+                        break (index, byte);
+                    }
+                };
+                (start, end, start_byte..end_byte)
             };
-            drop(position);
             Ok(PyIterReturn::Return(
                 Segment {
                     string: zelf.string.clone(),
                     start,
                     end,
-                    bytes: start_byte..end_byte,
+                    bytes,
                 }
                 .into_ref(&vm.ctx)
                 .into(),
