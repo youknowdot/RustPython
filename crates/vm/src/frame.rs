@@ -1078,7 +1078,7 @@ impl InterpreterFrame {
     /// after heap allocation; the pointers passed here are then overwritten.
     ///
     /// # Safety
-    /// `globals`, `builtins`, and `func_obj` (if any) must remain
+    /// `code`, `globals`, `builtins`, and `func_obj` (if any) must remain
     /// valid for the lifetime of this frame, or until `init_iframe_ptrs`
     /// overwrites the stored pointers.
     #[allow(clippy::too_many_arguments)]
@@ -1156,8 +1156,9 @@ impl InterpreterFrame {
     /// `release_datastack_frame` returns.
     ///
     /// # Safety
-    /// `code`, `globals`, `builtins`, and `func_obj` (if any) must remain
-    /// valid until `release_datastack_frame` returns.
+    /// The frame owns the reference to `code`. The borrowed `globals`,
+    /// `builtins`, and `func_obj` (if any) must remain valid until
+    /// `release_datastack_frame` returns.
     #[allow(clippy::too_many_arguments)]
     #[inline(always)]
     pub(crate) unsafe fn new_on_datastack<'a>(
