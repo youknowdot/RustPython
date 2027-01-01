@@ -5373,7 +5373,8 @@ mod _io {
                             obj.class().name()
                         ))
                     })?;
-                    drop(text);
+                    // The original argument remains alive until write returns,
+                    // so a subclass finalizer cannot run before its output is queued.
                     textio = self.lock_data(vm)?;
                     translated
                 }
